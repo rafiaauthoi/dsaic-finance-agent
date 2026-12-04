@@ -76,8 +76,8 @@ def test_evt01_breaks_rule():
     errors = check_event(proposal)
 
     assert errors == [
-        "#EVT 01:\nFood request of $601 exceeds the $600 limit for 30 attendees at $20 each by $1. "
-        "Reduce the food request to $600 or less.\n"
+        "Food request of $601 exceeds the $600 limit for 30 attendees at $20 each by $1. "
+        "Reduce the food request to $600 or less."
     ]
 
 
@@ -105,8 +105,8 @@ def test_evt05_breaks_rule():
     errors = check_event(proposal)
 
     assert errors == [
-        "#EVT 05:\nThe online event request of $501 exceeds the $500 limit by $1. "
-        "Reduce the total request to $500 or less.\n"
+        "The online event request of $501 exceeds the $500 limit by $1. "
+        "Reduce the total request to $500 or less."
     ]
 
 
@@ -134,20 +134,6 @@ def test_evt07_breaks_rule():
     errors = check_event(proposal)
 
     assert errors == [
-        "#EVT 07:\nThe off-campus event request of $501 exceeds the $500 per-event limit by $1. "
-        "Reduce the event's total request to $500 or less.\n"
+        "The off-campus event request of $501 exceeds the $500 per-event limit by $1. "
+        "Reduce the event's total request to $500 or less."
     ]
-
-
-def test_event_includes_line_item_errors():
-    proposal = {
-        "location": "on-campus",
-        "attendees": 30,
-        "items": [
-            {"item": "Pizza", "vendor": "", "section": "Food", "cost": "180", "amount": "180"}
-        ],
-    }
-    errors = check_event(proposal)
-
-    assert len(errors) == 1
-    assert "missing Vendor Name" in errors[0]

@@ -1,6 +1,3 @@
-from decimal import Decimal
-
-
 def check_line_items(items):
     accumulator = 0
     list_errors = []
@@ -25,48 +22,44 @@ def check_line_items(items):
     return list_errors
 
 
-FOOD_LIMIT_PER_ATTENDEE = 20
-ONLINE_EVENT_LIMIT = 500
-OFF_CAMPUS_EVENT_LIMIT = 500
-
-
-def total_amount(items):
-    # Decimal keeps cents exact; blank amounts are already reported by check_line_items
-    return sum((Decimal(line["amount"]) for line in items if line["amount"] != ""), Decimal(0))
-
-
-def format_dollars(value):
-    # $1,001 for whole dollars, $600.50 when there are cents
-    if value == int(value):
-        return f"${value:,.0f}"
-    return f"${value:,.2f}"
+def format_dollars(number):
+    # Shows 601.0 as 601, 1001.0 as 1,001 and 600.5 as 600.50
+    if number == int(number):
+        return f"{int(number):,}"
+    return f"{number:,.2f}"
 
 
 def check_event(proposal):
     location, attendees, items = [proposal["location"], proposal["attendees"], proposal["items"]]
     list_errors = check_line_items(items)
+    food_total = 0
+    event_total = 0
 
-    food_total = total_amount([line for line in items if line["section"] == "Food"])
-    event_total = total_amount(items)
+    for line_item in items:
+        section, amount = [line_item["section"], line_item["amount"]]
+
+        # A blank amount has nothing to add
+        if amount != "":
+            event_total += float(amount)
+            if section == "Food":
+                food_total += float(amount)
+
+    # Round to cents so adding decimals can't leave a tiny leftover
+    food_total = round(food_total, 2)
+    event_total = round(event_total, 2)
 
     # EVT 01
-    food_limit = attendees * FOOD_LIMIT_PER_ATTENDEE
+    food_limit = attendees * 20
     if food_total > food_limit:
-        list_errors.append(f"#EVT 01:\nFood request of {format_dollars(food_total)} exceeds the {format_dollars(food_limit)} limit "
-                           f"for {attendees} attendees at {format_dollars(FOOD_LIMIT_PER_ATTENDEE)} each by {format_dollars(food_total - food_limit)}. "
-                           f"Reduce the food request to {format_dollars(food_limit)} or less.\n")
+        list_errors.append(f"Food request of ${format_dollars(food_total)} exceeds the ${format_dollars(food_limit)} limit for {attendees} attendees at $20 each by ${format_dollars(food_total - food_limit)}. Reduce the food request to ${format_dollars(food_limit)} or less.")
 
     # EVT 05
-    if location == "online" and event_total > ONLINE_EVENT_LIMIT:
-        list_errors.append(f"#EVT 05:\nThe online event request of {format_dollars(event_total)} exceeds the {format_dollars(ONLINE_EVENT_LIMIT)} limit "
-                           f"by {format_dollars(event_total - ONLINE_EVENT_LIMIT)}. "
-                           f"Reduce the total request to {format_dollars(ONLINE_EVENT_LIMIT)} or less.\n")
+    if location == "online" and event_total > 500:
+        list_errors.append(f"The online event request of ${format_dollars(event_total)} exceeds the $500 limit by ${format_dollars(event_total - 500)}. Reduce the total request to $500 or less.")
 
     # EVT 07
-    if location == "off-campus" and event_total > OFF_CAMPUS_EVENT_LIMIT:
-        list_errors.append(f"#EVT 07:\nThe off-campus event request of {format_dollars(event_total)} exceeds the {format_dollars(OFF_CAMPUS_EVENT_LIMIT)} per-event limit "
-                           f"by {format_dollars(event_total - OFF_CAMPUS_EVENT_LIMIT)}. "
-                           f"Reduce the event's total request to {format_dollars(OFF_CAMPUS_EVENT_LIMIT)} or less.\n")
+    if location == "off-campus" and event_total > 500:
+        list_errors.append(f"The off-campus event request of ${format_dollars(event_total)} exceeds the $500 per-event limit by ${format_dollars(event_total - 500)}. Reduce the event's total request to $500 or less.")
 
     return list_errors
 
