@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+
 def check_line_items(items):
     accumulator = 0
     list_errors = []
@@ -20,6 +23,53 @@ def check_line_items(items):
                 list_errors.append(f"#SUB 28:\nLine {accumulator} item '{item}' is missing Amount Requesting. Enter the amount you want WSAAC to fund.\n")
         
     return list_errors
+
+
+FOOD_LIMIT_PER_ATTENDEE = 20
+ONLINE_EVENT_LIMIT = 500
+OFF_CAMPUS_EVENT_LIMIT = 500
+
+
+def total_amount(items):
+    # Decimal keeps cents exact; blank amounts are already reported by check_line_items
+    return sum((Decimal(line["amount"]) for line in items if line["amount"] != ""), Decimal(0))
+
+
+def format_dollars(value):
+    # $1,001 for whole dollars, $600.50 when there are cents
+    if value == int(value):
+        return f"${value:,.0f}"
+    return f"${value:,.2f}"
+
+
+def check_event(proposal):
+    location, attendees, items = [proposal["location"], proposal["attendees"], proposal["items"]]
+    list_errors = check_line_items(items)
+
+    food_total = total_amount([line for line in items if line["section"] == "Food"])
+    event_total = total_amount(items)
+
+    # EVT 01
+    food_limit = attendees * FOOD_LIMIT_PER_ATTENDEE
+    if food_total > food_limit:
+        list_errors.append(f"#EVT 01:\nFood request of {format_dollars(food_total)} exceeds the {format_dollars(food_limit)} limit "
+                           f"for {attendees} attendees at {format_dollars(FOOD_LIMIT_PER_ATTENDEE)} each by {format_dollars(food_total - food_limit)}. "
+                           f"Reduce the food request to {format_dollars(food_limit)} or less.\n")
+
+    # EVT 05
+    if location == "online" and event_total > ONLINE_EVENT_LIMIT:
+        list_errors.append(f"#EVT 05:\nThe online event request of {format_dollars(event_total)} exceeds the {format_dollars(ONLINE_EVENT_LIMIT)} limit "
+                           f"by {format_dollars(event_total - ONLINE_EVENT_LIMIT)}. "
+                           f"Reduce the total request to {format_dollars(ONLINE_EVENT_LIMIT)} or less.\n")
+
+    # EVT 07
+    if location == "off-campus" and event_total > OFF_CAMPUS_EVENT_LIMIT:
+        list_errors.append(f"#EVT 07:\nThe off-campus event request of {format_dollars(event_total)} exceeds the {format_dollars(OFF_CAMPUS_EVENT_LIMIT)} per-event limit "
+                           f"by {format_dollars(event_total - OFF_CAMPUS_EVENT_LIMIT)}. "
+                           f"Reduce the event's total request to {format_dollars(OFF_CAMPUS_EVENT_LIMIT)} or less.\n")
+
+    return list_errors
+
 
 if __name__ == "__main__":
     test_items = [
